@@ -133,11 +133,10 @@
 
          .grid-name { font-weight: 700; font-size: 0.9rem; color: var(--primary); text-align: center; line-height: 1.2; max-width: 120px; }
 
-         /* Стиль для делікатного виведення «бр.» */
          .brother-prefix {
-             font-weight: 400;
-             font-size: 0.85em;
-             color: var(--text-secondary);
+             font-weight: 300;
+             font-size: 1em;
+             color: var(--primary);
          }
 
          @media (min-width: 768px) {  
@@ -223,7 +222,6 @@
     let idx = 0; 
     let isGridView = true;  
 
-    // Обробка кнопки «Назад» у браузері / телефоні
     window.addEventListener('popstate', (event) => {
         if (event.state && event.state.hasOwnProperty('idx')) {
             idx = event.state.idx;
@@ -234,7 +232,7 @@
         render(false);
     });
 
-    // Безпечний парсинг дат
+    // Безпечний парсинг дат із компенсацією для Італії (+1 день для Europe/Rome)
     function parseSecureDate(dateInput) {
         if (!dateInput || dateInput.toString().trim() === "" || dateInput === "-") return null;
         
@@ -244,6 +242,17 @@
         if (str.includes('T') || str.includes('Z')) {
             let pureObj = new Date(str);
             if (!isNaN(pureObj.getTime())) {
+                // Перевірка часового поясу користувача
+                let userTimeZone = "";
+                try {
+                    userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                } catch (e) {}
+
+                // Якщо користувач в Італії (Europe/Rome), додаємо 1 день для компенсації зміщення
+                if (userTimeZone === 'Europe/Rome') {
+                    pureObj.setDate(pureObj.getDate() + 1);
+                }
+
                 let kyivTimeStr = pureObj.toLocaleString("en-US", {timeZone: "Europe/Kyiv"});
                 let kyivDate = new Date(kyivTimeStr);
 
@@ -268,7 +277,6 @@
         return { day: d, month: m, year: y };
     }
         
-    // Перевірка сесії при завантаженні сторінки з підтримкою кешу
     window.addEventListener('DOMContentLoaded', () => {
         const savedEmail = localStorage.getItem('allowed_email');
         if (savedEmail) {
@@ -290,7 +298,6 @@
         }
     });
 
-    // Відправка коду доступу
     async function sendCode() {
         const emailInput = document.getElementById('authEmail').value.trim();
         const btn = document.getElementById('btnSendCode');
@@ -321,7 +328,6 @@
         }
     }
 
-    // Верифікація коду
     async function verifyCode() {
         const emailInput = document.getElementById('authEmail').value.trim();
         const codeInput = document.getElementById('authCode').value.trim();
@@ -363,7 +369,6 @@
         msgBlock.className = 'auth-msg ' + (type === 'error' ? 'msg-error' : type === 'success' ? 'msg-success' : 'msg-loading');
     }
 
-    // Завантаження даних з сервера та оновлення кешу
     async function loadFromServer(email) { 
         try { 
             const r = await fetch(`${scriptUrl}?action=getBrothersData&email=${encodeURIComponent(email)}`); 
@@ -378,7 +383,6 @@
         } 
     } 
 
-    // Примусове оновлення при кліку на «СХЕМАТИЗМ»
     function refreshData() {
         const savedEmail = localStorage.getItem('allowed_email');
         if (!savedEmail) return;
@@ -463,7 +467,7 @@
                     </div> 
                 </div> 
                 <div class="experience-box"> 
-                    ${monkExp ? `<div>${monkExp} чернечого життя</div>` : ''} 
+                    ${monkExp ? `<div>років від народження: ${monkExp}</div>` : ''} 
                     ${priestExp ? `<div>${priestExp} священства</div>` : ''} 
                 </div> 
                 <div class="controls"> 
@@ -577,7 +581,7 @@
             activeIdx = (activeIdx + 1) % items.length; 
             items[activeIdx].classList.add('active'); 
             items[activeIdx].scrollIntoView({ block: 'nearest' }); 
-        } else if (e.key === 'ArrowUp') { 
+        } else { 
             e.preventDefault(); 
             items[activeIdx].classList.remove('active'); 
             activeIdx = (activeIdx - 1 + items.length) % items.length; 
