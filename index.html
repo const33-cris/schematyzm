@@ -456,7 +456,17 @@
                     </div> 
                 `).join('')} 
             </div>`; 
-    } 
+
+        // 📱 Автоматично прокручуємо до вибраного брата при поверненні в сітку (особливо важливо для телефонів)
+        if (idx > 0) {
+            setTimeout(() => {
+                const gridItems = container.getElementsByClassName('grid-item');
+                if (gridItems[idx]) {
+                    gridItems[idx].scrollIntoView({ behavior: 'auto', block: 'center' });
+                }
+            }, 50);
+        }
+    }
 
     function renderCard(container) { 
         const p = allItems[idx]; 
