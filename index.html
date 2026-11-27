@@ -35,6 +35,7 @@
          .title-main {  
              font-size: 3rem;  
              font-weight: 800;  
+             font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, serif; /* Змінено шрифт на Palatino Linotype */
              color: var(--primary);  
              text-transform: uppercase;  
              margin-bottom: 2px; 
@@ -106,11 +107,10 @@
              line-height: 1.1; 
          } 
 
-         /* Делікатний стиль для «бр.» */
          .brother-prefix {
              font-weight: 300;
              font-size: 0.7em;
-             color: var(--text-secondary);
+             color: var(--primary); /* Того ж кольору, що й ім'я брата */
              vertical-align: middle;
          }
 
@@ -143,7 +143,7 @@
          .grid-item .prefix-br { 
              font-weight: 300;
              font-size: 0.75em;
-             color: var(--text-secondary);
+             color: var(--primary); /* Того ж кольору, що й ім'я брата */
          }
 
          .grid-photo {  
@@ -162,10 +162,11 @@
              .grid-name { font-size: 1.5rem; margin-top: 10px; max-width: 220px; }  
          } 
 
+         /* Стилі для авторизації */
          .auth-container {
              background: white; border-radius: 28px; padding: 35px 25px;
              box-shadow: 0 10px 30px rgba(0,0,0,0.08);
-             width: 100%; max-width: 400px; margin: 40px auto; 
+             width: 100%; max-width: 400px; margin: 80px auto; 
              box-sizing: border-box; text-align: center;
          }
          .auth-title { font-size: 1.6rem; font-weight: 800; color: var(--primary); margin-bottom: 10px; }
@@ -197,6 +198,7 @@
 </head> 
 <body> 
 
+    <!-- Блок авторизації -->
     <div id="authBlock" class="auth-container">
         <div id="stepEmail">
             <div class="auth-title">Авторизація</div>
@@ -213,6 +215,7 @@
         <div id="authMessage" class="auth-msg"></div>
     </div>
 
+    <!-- Основний додаток -->
     <div id="appBlock" class="app-content">
          <div class="header"> 
              <div class="title-main" onclick="refreshData()" title="Натисніть для оновлення даних">СХЕМАТИЗМ</div> 
@@ -257,12 +260,18 @@
         if (str.includes('T') || str.includes('Z')) {
             let pureObj = new Date(str);
             if (!isNaN(pureObj.getTime())) {
-                let kyivTimeStr = pureObj.toLocaleString("en-US", {timeZone: "Europe/Kyiv"});
-                let kyivDate = new Date(kyivTimeStr);
+                let userTimeZone = "";
+                try {
+                    userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                } catch (e) {}
 
-                d = kyivDate.getDate();
-                m = kyivDate.getMonth();
-                y = kyivDate.getFullYear();
+                if (userTimeZone === 'Europe/Warsaw' || userTimeZone === 'Europe/Rome') {
+                    pureObj.setDate(pureObj.getDate() + 1);
+                }
+
+                d = pureObj.getDate();
+                m = pureObj.getMonth();
+                y = pureObj.getFullYear();
             }
         } else {
             let s = str.split('T')[0].split(' ')[0]; 
@@ -281,6 +290,7 @@
         return { day: d, month: m, year: y };
     }
         
+    // Перевірка збереженої сесії
     window.addEventListener('DOMContentLoaded', () => {
         const savedEmail = localStorage.getItem('allowed_email');
         if (savedEmail) {
@@ -459,6 +469,22 @@
         const fatherName = p[6] && p[6] !== "—" && p[6] !== "-" ? `<span class="patronymic">${p[6]}</span>` : ""; 
         const fullNameWithPatronymic = firstName + fatherName; 
 
+        // Розрахунок «років від народження»
+        const birthParsed = parseSecureDate(p[7]);
+        let birthAgeText = "";
+        if (birthParsed) {
+            let today = new Date();
+            let bYears = today.getFullYear() - birthParsed.year;
+            let bAnniv = new Date(today.getFullYear(), birthParsed.month, birthParsed.day);
+            if (today < bAnniv) bYears--;
+            if (bYears >= 0) {
+                let suffix = "років";
+                if (bYears % 10 === 1 && bYears % 100 !== 11) suffix = "рік";
+                else if (bYears % 10 >= 2 && bYears % 10 <= 4 && (bYears % 100 < 10 || bYears % 100 >= 20)) suffix = "роки";
+                birthAgeText = `${bYears} ${suffix} від народження`;
+            }
+        }
+
         container.innerHTML = ` 
             <div class="card"> 
                 <div class="card-header"> 
@@ -471,6 +497,7 @@
                     </div> 
                 </div> 
                 <div class="experience-box"> 
+                    ${birthAgeText ? `<div>${birthAgeText}</div>` : ''} 
                     ${monkExp ? `<div>${monkExp} чернечого життя</div>` : ''} 
                     ${priestExp ? `<div>${priestExp} священства</div>` : ''} 
                 </div> 
@@ -568,7 +595,7 @@
                 return ` 
                 <div class="suggestion-item ${i === 0 ? 'active' : ''}"  
                      onclick="selectPersonByIndex(${originalIdx})"> 
-                    <strong><span class="brother-prefix">бр. </span>${item[4]}</strong> ${item[3]} 
+                    <strong><span class="prefix-br">бр. </span>${item[4]}</strong> ${item[3]} 
                 </div>`}).join(''); 
             suggestions.style.display = 'block'; 
         } else { suggestions.style.display = 'none'; } 
