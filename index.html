@@ -397,14 +397,12 @@
         } 
     } 
 
-    function refreshData() {
-        const savedEmail = localStorage.getItem('allowed_email');
-        if (!savedEmail) return;
-
-        const catalog = document.getElementById('catalog');
-        catalog.innerHTML = "<div style='padding: 50px; color: #999; text-align: center;'>Оновлення даних з сервера...</div>";
+   function refreshData() {
+        // Очищаємо кеш даних брата в пам'яті, щоб точно підтягнулися нові дані
+        localStorage.removeItem('cached_brothers_data');
         
-        loadFromServer(savedEmail);
+        // Повністю перезавантажуємо сторінку напряму з сервера / GitHub в обхід кешу
+        window.location.reload(true);
     }
 
     function toggleView() { 
