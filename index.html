@@ -39,6 +39,8 @@
              text-transform: uppercase;  
              margin-bottom: 2px; 
              letter-spacing: 2px; 
+             cursor: pointer;
+             user-select: none;
          } 
 
          .title-sub {  
@@ -74,7 +76,7 @@
              position: absolute; top: 100%; left: 0; right: 0;  
              background: white; border-radius: 15px; margin-top: 5px; 
              box-shadow: 0 10px 25px rgba(0,0,0,0.15); 
-             max-height: 250px; overflow-y: auto; display: none; z-index: 1000; 
+             max-height: 250px; overflow-y: auto; display: none; z-index: 9999; 
          } 
 
          .suggestion-item { padding: 12px 20px; text-align: left; cursor: pointer; border-bottom: 1px solid #f0f2f5; } 
@@ -131,12 +133,18 @@
 
          .grid-name { font-weight: 700; font-size: 0.9rem; color: var(--primary); text-align: center; line-height: 1.2; max-width: 120px; }
 
+         /* Стиль для делікатного виведення «бр.» */
+         .brother-prefix {
+             font-weight: 400;
+             font-size: 0.85em;
+             color: var(--text-secondary);
+         }
+
          @media (min-width: 768px) {  
              #catalog { max-width: 900px; margin: 0 auto; }  
              .brothers-grid { gap: 40px; padding: 20px; }  
              .grid-photo { width: 200px; height: 200px; border-width: 5px; }  
              .grid-name { font-size: 1.25rem; margin-top: 10px; max-width: 220px; }  
-             .grid-item .prefix-br { font-size: 1em; } 
          } 
 
          .auth-container {
@@ -164,6 +172,12 @@
          .msg-loading { color: var(--text-secondary); }
          
          .app-content { display: none; width: 100%; flex-direction: column; align-items: center; }
+
+         .patronymic { 
+             opacity: 0.5; 
+             font-weight: 400; 
+             margin-left: 5px; 
+         } 
      </style> 
 </head> 
 <body> 
@@ -186,7 +200,7 @@
 
     <div id="appBlock" class="app-content">
          <div class="header"> 
-             <div class="title-main">СХЕМАТИЗМ</div> 
+             <div class="title-main" onclick="refreshData()" title="Натисніть для оновлення даних">СХЕМАТИЗМ</div> 
              <div class="title-sub">ПРОВІНЦІЇ СВ. АРХАНГЕЛА МИХАЇЛА</div> 
              
              <div class="search-container"> 
@@ -201,14 +215,6 @@
              <div style="padding: 50px; color: #999; text-align: center;">Завантаження даних...</div> 
          </div> 
     </div>
-
- <style> 
-     .patronymic { 
-         opacity: 0.5; 
-         font-weight: 400; 
-         margin-left: 5px; 
-     } 
- </style> 
 
  <script> 
     const scriptUrl = 'https://script.google.com/macros/s/AKfycbyaQJMhRAc3ARyY8_0g2STjwY4R2p3xNZfeCxqfCcW-FlbqaEIbrVSqJ-3GYyoP_9Lw/exec';
@@ -228,7 +234,7 @@
         render(false);
     });
 
-    // ОНОВЛЕНА ФУНКЦІЯ ПАРСИНГУ ДАТИ
+    // Безпечний парсинг дат
     function parseSecureDate(dateInput) {
         if (!dateInput || dateInput.toString().trim() === "" || dateInput === "-") return null;
         
@@ -262,20 +268,31 @@
         return { day: d, month: m, year: y };
     }
         
-    // Перевірка сесії при завантаженні сторінки
+    // Перевірка сесії при завантаженні сторінки з підтримкою кешу
     window.addEventListener('DOMContentLoaded', () => {
         const savedEmail = localStorage.getItem('allowed_email');
         if (savedEmail) {
             document.getElementById('authBlock').style.display = 'none';
             document.getElementById('appBlock').style.display = 'flex';
-            load(savedEmail);
+            
+            const cachedData = localStorage.getItem('cached_brothers_data');
+            if (cachedData) {
+                try {
+                    allItems = JSON.parse(cachedData);
+                    history.replaceState({ idx: idx, isGridView: isGridView }, '', '');
+                    render(false);
+                } catch (e) {
+                    loadFromServer(savedEmail);
+                }
+            } else {
+                loadFromServer(savedEmail);
+            }
         }
     });
 
-    // Авторизація: Крок 1 — відправка коду
+    // Відправка коду доступу
     async function sendCode() {
         const emailInput = document.getElementById('authEmail').value.trim();
-        const msgBlock = document.getElementById('authMessage');
         const btn = document.getElementById('btnSendCode');
 
         if (!emailInput) {
@@ -304,7 +321,7 @@
         }
     }
 
-    // Авторизація: Крок 2 — перевірка коду
+    // Верифікація коду
     async function verifyCode() {
         const emailInput = document.getElementById('authEmail').value.trim();
         const codeInput = document.getElementById('authCode').value.trim();
@@ -328,7 +345,7 @@
                 setTimeout(() => {
                     document.getElementById('authBlock').style.display = 'none';
                     document.getElementById('appBlock').style.display = 'flex';
-                    load(emailInput);
+                    loadFromServer(emailInput);
                 }, 1000);
             } else {
                 showMsg(result.message || 'Невірний код.', 'error');
@@ -346,13 +363,14 @@
         msgBlock.className = 'auth-msg ' + (type === 'error' ? 'msg-error' : type === 'success' ? 'msg-success' : 'msg-loading');
     }
 
-    // Завантаження даних для авторизованого користувача
-    async function load(email) { 
+    // Завантаження даних з сервера та оновлення кешу
+    async function loadFromServer(email) { 
         try { 
             const r = await fetch(`${scriptUrl}?action=getBrothersData&email=${encodeURIComponent(email)}`); 
             allItems = await r.json(); 
             
-            // Встановлюємо початковий стан в історію
+            localStorage.setItem('cached_brothers_data', JSON.stringify(allItems));
+            
             history.replaceState({ idx: idx, isGridView: isGridView }, '', '');
             render(false); 
         } catch (e) {  
@@ -360,8 +378,19 @@
         } 
     } 
 
+    // Примусове оновлення при кліку на «СХЕМАТИЗМ»
+    function refreshData() {
+        const savedEmail = localStorage.getItem('allowed_email');
+        if (!savedEmail) return;
+
+        const catalog = document.getElementById('catalog');
+        catalog.innerHTML = "<div style='padding: 50px; color: #999; text-align: center;'>Оновлення даних з сервера...</div>";
+        
+        loadFromServer(savedEmail);
+    }
+
     function toggleView() { 
-        isGridView = true; // Кнопка «Усі брати» повертає до сітки
+        isGridView = true; 
         history.pushState({ idx: idx, isGridView: isGridView }, '', '');
         render(); 
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -407,7 +436,7 @@
                         <div class="grid-photo"> 
                             <img src="${p[0]}" referrerpolicy="no-referrer" onerror="this.src='https://via.placeholder.com/100?text=?'"> 
                         </div> 
-                        <div class="grid-name">бр. ${p[4]}</div> 
+                        <div class="grid-name"><span class="brother-prefix">бр. </span>${p[4]}</div> 
                     </div> 
                 `).join('')} 
             </div>`; 
@@ -429,7 +458,7 @@
                         <img src="${p[0]}" referrerpolicy="no-referrer" onerror="this.src='https://via.placeholder.com/200?text=фото'"> 
                     </div> 
                     <div class="name-box"> 
-                        <h2 class="legal-name">бр. ${p[4] || '—'}</h2> 
+                        <h2 class="legal-name"><span class="brother-prefix">бр. </span>${p[4] || '—'}</h2> 
                         <div class="surname-main">${p[3] || '—'}</div> 
                     </div> 
                 </div> 
@@ -498,7 +527,6 @@
 
     function change(d) { 
         idx += d; 
-        // Зберігаємо перемикання стрілочками в межах карток в історію
         history.replaceState({ idx: idx, isGridView: isGridView }, '', '');
         render(false); 
         window.scrollTo({ top: 0, behavior: 'smooth' }); 
@@ -532,7 +560,7 @@
                 return ` 
                 <div class="suggestion-item ${i === 0 ? 'active' : ''}"  
                      onclick="selectPersonByIndex(${originalIdx})"> 
-                    <strong>бр. ${item[4]}</strong> ${item[3]} 
+                    <strong><span class="brother-prefix">бр. </span>${item[4]}</strong> ${item[3]} 
                 </div>`}).join(''); 
             suggestions.style.display = 'block'; 
         } else { suggestions.style.display = 'none'; } 
